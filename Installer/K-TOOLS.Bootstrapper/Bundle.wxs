@@ -9,8 +9,8 @@
 
     <BootstrapperApplication>
       <bal:WixStandardBootstrapperApplication
-        LicenseUrl="https://github.com/nguyenkhiemkhiem079-boop/KhiemTools_/blob/master/LICENSE"
-        Theme="hyperlinkLicense"
+        LicenseFile="..\K-TOOLS.MSI\UI\Resources\EULA.rtf"
+        Theme="rtfLicense"
         LogoFile="..\K-TOOLS.MSI\UI\Resources\Icon.ico" />
     </BootstrapperApplication>
 
