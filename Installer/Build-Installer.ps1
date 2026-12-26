@@ -201,23 +201,10 @@ $checksumLines = foreach ($artifact in ($builtArtifacts | Sort-Object)) {
     Files = $payloadInputs
 } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $outputDir 'PAYLOAD_SHA256.json') -Encoding UTF8
 
-# 5. Manifest Update (if requested)
-$manifestPath = Join-Path $projectRoot "update_info.json"
-if ($UpdateManifest -and (Test-Path $manifestPath)) {
-    Write-Host "`n[Step 5/5] Updating update_info.json..." -ForegroundColor Cyan
-    $jsonContent = Get-Content $manifestPath -Raw | ConvertFrom-Json
-    
-    # Add or update MSI release fields
-    $jsonContent | Add-Member -Name "download_url_msi" -Value "https://github.com/nguyenkhiemkhiem079-boop/KhiemTools_/releases/download/v$Version/K-TOOLS.msi" -MemberType NoteProperty -Force
-    $msiArtifact = $builtArtifacts | Where-Object { [System.IO.Path]::GetFileName($_) -eq "K-TOOLS.msi" } | Select-Object -First 1
-    if ($msiArtifact) {
-        $msiHash = (Get-FileHash -LiteralPath $msiArtifact -Algorithm SHA256).Hash
-        $jsonContent | Add-Member -Name "sha256_msi" -Value $msiHash -MemberType NoteProperty -Force
-    }
-
-    $updatedJson = $jsonContent | ConvertTo-Json -Depth 4
-    [System.IO.File]::WriteAllText($manifestPath, $updatedJson, [System.Text.Encoding]::UTF8)
-    Write-Host "  update_info.json updated with MSI release metadata." -ForegroundColor Green
+# 5. Never advertise an unsigned local build. Normally run Update-VerifiedManifest.ps1
+# separately after the external signing and release steps.
+if ($UpdateManifest) {
+    & (Join-Path $scriptDir 'Update-VerifiedManifest.ps1') -Version $Version -CertThumbprint $CertThumbprint
 }
 
 Write-Host "`n==========================================================" -ForegroundColor Cyan
