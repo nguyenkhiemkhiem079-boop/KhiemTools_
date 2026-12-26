@@ -8,6 +8,9 @@
     <UseWPF>true</UseWPF>
     <ImplicitUsings>disable</ImplicitUsings>
     <Platforms>x64</Platforms>
+    <!-- Domain and the 2025-only DoorSchedule are conditional project references
+         outside KhimTools.sln. Preserve the selected configuration in solution builds. -->
+    <ShouldUnsetParentConfigurationAndPlatform Condition="'$(BuildingSolutionFile)' == 'true'">false</ShouldUnsetParentConfigurationAndPlatform>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <RootNamespace>KhimTools</RootNamespace>
