@@ -22,6 +22,11 @@
       <RegistrySearch Id="SearchRevit2026" Root="HKLM" Key="SOFTWARE\Autodesk\Revit\2026" Name="InstallationPath" Type="raw" Bitness="always64" />
     </Property>
 
+    <!-- Avoid a core-only first install. Existing installations must remain serviceable
+         when Revit has been removed. Explicit ALL_REVIT is for pre-staged images. -->
+    <Launch Condition="Installed OR ALL_REVIT = 1 OR REVIT_2022_DETECTED OR REVIT_2023_DETECTED OR REVIT_2024_DETECTED OR REVIT_2025_DETECTED OR REVIT_2026_DETECTED"
+            Message="No supported Revit installation detected. Check Revit installation paths or use ALL_REVIT=1 to stage both runtime families." />
+
     <!-- Custom Action / SetProperty to determine composite detection -->
     <SetProperty Id="HAS_LEGACY_REVIT" Value="1" After="AppSearch"
                  Condition="REVIT_2022_DETECTED OR REVIT_2023_DETECTED OR REVIT_2024_DETECTED OR ALL_REVIT = 1" />

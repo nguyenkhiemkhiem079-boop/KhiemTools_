@@ -8,15 +8,16 @@
         <ComponentRef Id="C_RegistryOwnership" />
       </Feature>
 
+      <!-- Unmatched runtime features remain optional above default INSTALLLEVEL=1. -->
       <!-- Revit 2022-2024 (.NET Framework 4.8) -->
-      <Feature Id="RevitLegacy" Title="K-TOOLS for Revit 2022-2024 (.NET 4.8)" Description="Binaries and components optimized for Autodesk Revit 2022 through 2024" Level="1">
+      <Feature Id="RevitLegacy" Title="K-TOOLS for Revit 2022-2024 (.NET 4.8)" Description="Binaries and components optimized for Autodesk Revit 2022 through 2024" Level="2">
         <Level Value="1" Condition="HAS_LEGACY_REVIT = 1" />
         <ComponentRef Id="C_LegacyAddin" />
         <ComponentRef Id="C_LegacyDlls" />
       </Feature>
 
       <!-- Revit 2025-2026 (.NET 8.0) -->
-      <Feature Id="RevitModern" Title="K-TOOLS for Revit 2025-2026 (.NET 8.0)" Description="Binaries and components optimized for Autodesk Revit 2025 through 2026" Level="1">
+      <Feature Id="RevitModern" Title="K-TOOLS for Revit 2025-2026 (.NET 8.0)" Description="Binaries and components optimized for Autodesk Revit 2025 through 2026" Level="2">
         <Level Value="1" Condition="HAS_MODERN_REVIT = 1" />
         <ComponentRef Id="C_ModernAddin" />
         <ComponentRef Id="C_ModernDlls" />

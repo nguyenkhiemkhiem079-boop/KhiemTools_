@@ -21,8 +21,6 @@
     <Property Id="ARPPRODUCTICON" Value="KToolsIcon.ico" />
     <Property Id="ARPHELPLINK" Value="https://github.com/nguyenkhiemkhiem079-boop/KhiemTools_" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/nguyenkhiemkhiem079-boop/KhiemTools_" />
-    <Property Id="ARPNOREPAIR" Value="0" />
-    <Property Id="ARPNOMODIFY" Value="0" />
 
     <!-- Feature Hierarchy Root -->
     <FeatureRef Id="Complete" />
