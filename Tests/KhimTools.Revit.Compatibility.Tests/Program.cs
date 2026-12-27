@@ -21,6 +21,12 @@ internal static class Program
     {
         Check(((ElementId)null).ToLongValue() == -1, "Null identity sentinel");
         Check(new ElementId(123).ToLongValue() == 123 && new ElementId(123).ToCheckedIntValue() == 123, "Exact ordinary numeric identity");
+        Check(ElementIdCompat.FromLongValue(123).ToLongValue() == 123, "Numeric import round trip");
+#if NEW_API
+        Check(ElementIdCompat.FromLongValue(1L << 40).ToLongValue() == 1L << 40, "Large numeric import round trip");
+#else
+        Check(Throws<OverflowException>(() => ElementIdCompat.FromLongValue(1L << 40)), "Reject out of range import on legacy hosts");
+#endif
         var category = new Category { Id = new ElementId(-2000011) };
         Check(category.IsCategory(BuiltInCategory.OST_Walls) && category.GetBuiltInCategoryCompat() == BuiltInCategory.OST_Walls, "Negative built-in category identity");
         Check(!((Category)null).IsCategory(BuiltInCategory.OST_Walls), "Null category does not match");

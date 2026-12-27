@@ -67,6 +67,8 @@ namespace KhimTools.RuntimeQa.Core
                 MachineNeutralEnvironment = "Revit API command thread; no user or machine identifiers collected",
                 Suites = _registry.GetSuites().ToList()
             };
+            if (prepared && context.Document != null && context.Document.Application != null)
+                run.CaptureHostEvidence(context.Document.Application.VersionBuild);
 
             if (!prepared && selectedFixtures.Count > 0)
             {

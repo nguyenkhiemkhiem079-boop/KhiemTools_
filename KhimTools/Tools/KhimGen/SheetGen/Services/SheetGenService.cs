@@ -276,7 +276,7 @@ namespace KhimTools.SheetGen.Services
             }
         }
 
-        private static string IdText(ElementId id) => id == null || id == ElementId.InvalidElementId ? "" : id.ToCheckedIntValue().ToString(CultureInfo.InvariantCulture);
+        private static string IdText(ElementId id) => id == null || id == ElementId.InvalidElementId ? "" : id.ToLongValue().ToString(CultureInfo.InvariantCulture);
         private static string CsvEscape(string value) => "\"" + (value ?? "").Replace("\"", "\"\"") + "\"";
 
         public static SheetGenImportResult ImportFromCsvDetailed(string filePath, IList<TitleBlockOption> titleBlocks, IList<ViewOption> views)
@@ -328,15 +328,15 @@ namespace KhimTools.SheetGen.Services
                             DrawnBy = Field(row, header, "drawnby"),
                             CheckedBy = Field(row, header, "checkedby")
                         };
-                        int id;
-                        if (int.TryParse(Field(row, header, "titleblockid"), NumberStyles.Integer, CultureInfo.InvariantCulture, out id))
-                            item.TitleBlockId = new ElementId(id);
-                        if (int.TryParse(Field(row, header, "assignedviewid"), NumberStyles.Integer, CultureInfo.InvariantCulture, out id))
-                            item.AssignedViewId = new ElementId(id);
-                        if (int.TryParse(Field(row, header, "placedcontentid"), NumberStyles.Integer, CultureInfo.InvariantCulture, out id))
-                            item.PlacedContentId = new ElementId(id);
-                        if (int.TryParse(Field(row, header, "contentinstanceid"), NumberStyles.Integer, CultureInfo.InvariantCulture, out id))
-                            item.ContentInstanceId = new ElementId(id);
+                        long id;
+                        if (long.TryParse(Field(row, header, "titleblockid"), NumberStyles.Integer, CultureInfo.InvariantCulture, out id))
+                            item.TitleBlockId = ElementIdCompat.FromLongValue(id);
+                        if (long.TryParse(Field(row, header, "assignedviewid"), NumberStyles.Integer, CultureInfo.InvariantCulture, out id))
+                            item.AssignedViewId = ElementIdCompat.FromLongValue(id);
+                        if (long.TryParse(Field(row, header, "placedcontentid"), NumberStyles.Integer, CultureInfo.InvariantCulture, out id))
+                            item.PlacedContentId = ElementIdCompat.FromLongValue(id);
+                        if (long.TryParse(Field(row, header, "contentinstanceid"), NumberStyles.Integer, CultureInfo.InvariantCulture, out id))
+                            item.ContentInstanceId = ElementIdCompat.FromLongValue(id);
                         var contentKind = Field(row, header, "contentkind");
                         SheetContentKind parsedKind;
                         if (Enum.TryParse(contentKind, true, out parsedKind)) item.ContentKind = parsedKind;

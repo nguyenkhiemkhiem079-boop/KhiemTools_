@@ -42,6 +42,17 @@ namespace KhimTools.Core
         /// <summary>Preserves legacy 32-bit storage with checked overflow, never truncated 64-bit IDs.</summary>
         public static int ToCheckedIntValue(this ElementId id) => checked((int)id.ToLongValue());
 
+        // Revit 2024 introduced the Int64 constructor, including in net48 hosts.
+        private static readonly ConstructorInfo LongConstructor = typeof(ElementId).GetConstructor(new[] { typeof(long) });
+        private static readonly ConstructorInfo IntConstructor = typeof(ElementId).GetConstructor(new[] { typeof(int) });
+
+        public static ElementId FromLongValue(long value)
+        {
+            if (LongConstructor != null) return (ElementId)LongConstructor.Invoke(new object[] { value });
+            if (IntConstructor != null) return (ElementId)IntConstructor.Invoke(new object[] { checked((int)value) });
+            throw new NotSupportedException("No supported numeric ElementId constructor.");
+        }
+
         public static BuiltInCategory GetBuiltInCategoryCompat(this Category category)
         {
             if (category == null) throw new ArgumentNullException(nameof(category));

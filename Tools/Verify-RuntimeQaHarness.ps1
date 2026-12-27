@@ -118,9 +118,13 @@ if ($allQa -match "Path\.GetTempPath\(\)" -and $allQa -match "RuntimeQA") { Pass
 if ($allQa -notmatch "Task\.Run|Parallel\.ForEach|\.AsParallel\(") { Pass "No background/parallel Revit API work" } else { Fail "Revit API threading" "Unsafe background API pattern found" }
 if ($allQa -notmatch "\.Assimilate\(\)") { Pass "QA fixture groups do not assimilate" } else { Fail "QA rollback policy" "A QA fixture calls Assimilate" }
 
-$prodFiles = Get-ChildItem (Join-Path $Root "KhimTools") -Recurse -Filter "*.cs" | Where-Object { $_.FullName -notlike "*\Tools\KhimGen\RuntimeQa\*" -and $_.FullName -notlike "*\Core\RibbonBuilder.cs" }
+$prodFiles = Get-ChildItem (Join-Path $Root "KhimTools") -Recurse -Filter "*.cs" | Where-Object {
+    $source = $_.FullName.Replace([char]92, [char]47)
+    $source -notlike "*/Tools/KhimGen/RuntimeQa/*" -and $source -notlike "*/Core/RibbonBuilder.cs" -and
+        $source -notlike "*/Tools/KhimStructural/RebarTool/Commands/CmdRebarFixtureQa.cs"
+}
 $prodText = ($prodFiles | Get-Content -Raw) -join "`n"
-if ($prodText -notmatch "namespace\s+KhimTools\.RuntimeQa") { Pass "Production code does not depend on QA namespace" } else { Fail "Dependency direction" "A production source file references the QA namespace" }
+if ($prodText -notmatch "\bKhimTools\.RuntimeQa\b") { Pass "Production code does not depend on QA namespace" } else { Fail "Dependency direction" "A production source file references the QA namespace" }
 
 $cmd = Get-Content (Join-Path $qaRoot "Commands\CmdRuntimeQa.cs") -Raw
 if ($cmd -match "ShowDialog" -and $cmd -notmatch "RunAll\(context\)") { Pass "No automatic QA run at startup" } else { Fail "Startup boundary" "CmdRuntimeQa should wait for explicit user action" }

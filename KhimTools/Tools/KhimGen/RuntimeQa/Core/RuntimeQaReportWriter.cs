@@ -42,6 +42,10 @@ namespace KhimTools.RuntimeQa.Core
         {
             var sb = new StringBuilder();
             sb.AppendLine("K-TOOLS RUNTIME QA");
+            sb.AppendLine("REVIT: " + run.RevitVersion + " / EXE: " + (run.HostFileVersion ?? "NOT CAPTURED") + " / BUILD: " + (run.HostBuild ?? "NOT CAPTURED"));
+            sb.AppendLine("CLR: " + (run.ClrVersion ?? "NOT CAPTURED"));
+            sb.AppendLine("PAYLOAD MVID: " + (run.PayloadMvid ?? "NOT CAPTURED"));
+            sb.AppendLine("PAYLOAD FILE SHA256: " + (run.PayloadFileSha256 ?? "NOT CAPTURED"));
             sb.AppendLine();
             sb.AppendLine("PASS:     " + run.Passed);
             sb.AppendLine("FAIL:     " + run.Failed);

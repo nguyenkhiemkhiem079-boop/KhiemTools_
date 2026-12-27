@@ -900,11 +900,7 @@ namespace KhimTools.ElementTags.Forms
             try
             {
                 long val = long.Parse(tagIdStr);
-#if NET48
-                var elementId = new ElementId((int)val);
-#else
-                var elementId = new ElementId(val);
-#endif
+                var elementId = ElementIdCompat.FromLongValue(val);
                 _uidoc.ShowElements(elementId);
                 _uidoc.Selection.SetElementIds(new List<ElementId> { elementId });
             }

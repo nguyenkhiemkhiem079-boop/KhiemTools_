@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $fixture = Join-Path $root 'Tests/KhimTools.Revit.Compatibility.Tests/KhimTools.Revit.Compatibility.Tests.csproj'
 $checks = 0
-foreach ($contract in @(@{ Api = 'Old'; Count = 8 }, @{ Api = 'New'; Count = 12 })) {
+foreach ($contract in @(@{ Api = 'Old'; Count = 10 }, @{ Api = 'New'; Count = 14 })) {
     $output = & dotnet run --project $fixture -c Release "-p:CompatApi=$($contract.Api)"
     if ($LASTEXITCODE -ne 0 -or ($output -join "`n") -notmatch "REVIT_COMPAT_UNIT=PASS \($($contract.Count) checks\)") {
         throw "Revit compatibility $($contract.Api) synthetic contract failed: $output"
@@ -27,4 +27,4 @@ foreach ($year in @('2022','2023','2024','2025','2026')) {
     $checks++
     Write-Output "PASS: Revit $year $framework source compilation; live host NOT_EXECUTED."
 }
-Write-Output "REVIT_COMPATIBILITY=PASS ($checks checks: 20 synthetic contract assertions + 5 actual API builds)"
+Write-Output "REVIT_COMPATIBILITY=PASS ($checks checks: 24 synthetic contract assertions + 5 actual API builds)"

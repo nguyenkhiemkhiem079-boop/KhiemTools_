@@ -53,7 +53,7 @@ namespace KhimTools.RebarTool.Forms
             var actions=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,WrapContents=true};_role.Items.AddRange(new object[]{"VERTICAL","HORIZONTAL","USER_DIRECTED"});_role.SelectedIndex=-1;actions.Controls.Add(_type);actions.Controls.Add(_role);
             Button Button(string text,Action action){var button=new Button{Text=text,AutoSize=true};button.Click+=(s,e)=>Run(action);return button;}
             actions.Controls.Add(Button("Add explicit bar",()=>{var type=_type.SelectedItem as TypeChoice;var role=_role.SelectedItem as string;if(type==null||role==null)throw new InvalidOperationException("Choose exact type and role; no defaults.");var plan=Read();plan.Bars.Add(new WallManualBarV1{GroupId=Guid.NewGuid().ToString("N"),Role=role,Start=new WallManualPointV1(),Finish=new WallManualPointV1(),BarType=new BeamManualElementReferenceV1{DocumentKey=_generator.DocumentKey,UniqueId=type.Type.UniqueId,Name=type.Type.Name,DiameterMm=WallNativeFrameV1.Mm(type.Type.BarModelDiameter),State=BeamManualReferenceState.Resolved}});Write(plan);}));
-            actions.Controls.Add(Button("Solve actual 2D/3D",Solve));actions.Controls.Add(Button("Save plan",Save));actions.Controls.Add(Button("Load plan",Load));
+            actions.Controls.Add(Button("Solve actual 2D/3D",Solve));actions.Controls.Add(Button("Save plan",Save));actions.Controls.Add(Button("Load plan",LoadPlan));
             _accept.Click+=(s,e)=>Run(()=>{var plan=Read();if(!RebarPreviewService.MatchesInput(_preview,_generator.Fingerprint(_column,plan)))throw new InvalidOperationException("Missing/stale accepted ContractB preview.");AssignedPlan=plan;AssignedPreview=_preview;DialogResult=DialogResult.OK;Close();});actions.Controls.Add(_accept);
             root.Controls.Add(actions);root.Controls.Add(_state);Controls.Add(root);
             _json.TextChanged+=(s,e)=>{_preview=null;_solved=null;_accept.Enabled=false;_state.Text="STALE / NOT SOLVED — actual Column host";_canvas.Invalidate();};
@@ -86,7 +86,7 @@ namespace KhimTools.RebarTool.Forms
                 try{System.IO.File.WriteAllText(temp,JsonConvert.SerializeObject(plan,Formatting.Indented),System.Text.Encoding.UTF8);if(System.IO.File.Exists(path))System.IO.File.Replace(temp,path,null);else System.IO.File.Move(temp,path);}finally{if(System.IO.File.Exists(temp))System.IO.File.Delete(temp);}
             }
         }
-        private void Load()
+        private void LoadPlan()
         {
             using(var dialog=new OpenFileDialog{Filter="Column Wall-related plan|*.column-wall-v1.json"})if(dialog.ShowDialog(this)==DialogResult.OK){
                 if(new System.IO.FileInfo(dialog.FileName).Length>2*1024*1024)throw new InvalidOperationException("Plan exceeds safety cap.");var plan=Parse(System.IO.File.ReadAllText(dialog.FileName));_generator.Fingerprint(_column,plan);Write(plan);
