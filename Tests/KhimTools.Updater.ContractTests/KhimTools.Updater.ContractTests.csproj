@@ -8,5 +8,6 @@
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <Compile Include="../../KhimTools/Tools/KhimGen/Updater/Models/UpdateInfo.cs" Link="UpdateInfo.cs" />
     <Compile Include="../../KhimTools/Tools/KhimGen/Updater/Services/UpdateService.cs" Link="UpdateService.cs" />
+    <Compile Include="../../KhimTools/App/Deployment/*.cs" Link="Deployment/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

@@ -221,269 +221,55 @@ namespace KhiemToolsApp
 
             try
             {
-                using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-                client.DefaultRequestHeaders.UserAgent.ParseAdd("KhimToolsUpdater/1.0");
-
-                string latestTag = null;
-                string downloadUrl = null;
-                string downloadUrlMsi = null;
-                string sha256Msi = null;
-
-                // Lớp 1: Đọc trực tiếp từ update_info.json trên GitHub master
-                string infoUrl = $"https://raw.githubusercontent.com/{RepoOwner}/{RepoName}/master/update_info.json?t={DateTime.UtcNow.Ticks}";
-                UrlSecurityValidator.ValidateManifestUrl(infoUrl);
-                LogInfo($"Layer 1 - Fetching update_info: {infoUrl}");
-                try
-                {
-                    string infoJson = await client.GetStringAsync(infoUrl);
-                    LogInfo($"Layer 1 - Response body: {infoJson}");
-                    Match mTag = Regex.Match(infoJson, "\"latest_version\"\\s*:\\s*\"([^\"]+)\"");
-                    if (mTag.Success)
-                    {
-                        latestTag = mTag.Groups[1].Value;
-                        LogInfo($"Layer 1 - Parsed tag: {latestTag}");
-                    }
-                    Match mUrl = Regex.Match(infoJson, "\"download_url\"\\s*:\\s*\"([^\"]+)\"");
-                    if (mUrl.Success)
-                    {
-                        string candidateUrl = mUrl.Groups[1].Value;
-                        if (UrlSecurityValidator.IsSecureOfficialUrl(candidateUrl, false, out string reason))
-                        {
-                            downloadUrl = candidateUrl;
-                            LogInfo($"Layer 1 - Parsed valid download_url: {downloadUrl}");
-                        }
-                        else
-                        {
-                            LogInfo($"Layer 1 - Rejected download_url: {reason} ({candidateUrl})");
-                        }
-                    }
-                    Match mMsi = Regex.Match(infoJson, "\"download_url_msi\"\\s*:\\s*\"([^\"]+)\"");
-                    if (mMsi.Success)
-                    {
-                        string candidateMsi = mMsi.Groups[1].Value;
-                        if (UrlSecurityValidator.IsSecureOfficialUrl(candidateMsi, false, out string reasonMsi))
-                        {
-                            downloadUrlMsi = candidateMsi;
-                            LogInfo($"Layer 1 - Parsed valid download_url_msi: {downloadUrlMsi}");
-                        }
-                    }
-                    Match mSha = Regex.Match(infoJson, "\"sha256_msi\"\\s*:\\s*\"([^\"]+)\"");
-                    if (mSha.Success)
-                    {
-                        sha256Msi = mSha.Groups[1].Value;
-                        LogInfo($"Layer 1 - Parsed sha256_msi: {sha256Msi}");
-                    }
-                }
-                catch (Exception ex)
-                {
-                    LogInfo($"Layer 1 - Error: {ex.GetType().Name} - {ex.Message}");
-                }
-
-                // Lớp 2: Kiểm tra GitHub Releases API (fallback)
-                if (string.IsNullOrEmpty(latestTag))
-                {
-                    string apiUrl = $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases/latest";
-                    UrlSecurityValidator.ValidateManifestUrl(apiUrl);
-                    LogInfo($"Layer 2 - Fetching API releases/latest: {apiUrl}");
-                    try
-                    {
-                        string releaseJson = await client.GetStringAsync(apiUrl);
-                        LogInfo($"Layer 2 - Response body: {releaseJson}");
-                        Match tagMatch = Regex.Match(releaseJson, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
-                        if (tagMatch.Success)
-                        {
-                            latestTag = tagMatch.Groups[1].Value;
-                            LogInfo($"Layer 2 - Parsed tag: {latestTag}");
-                        }
-
-                        Match zipMatch = Regex.Match(releaseJson, "\"browser_download_url\"\\s*:\\s*\"([^\"]+KhimTools_Bundle\\.zip|[^\"]+\\.zip)\"");
-                        if (zipMatch.Success)
-                        {
-                            string candidateUrl = zipMatch.Groups[1].Value;
-                            if (UrlSecurityValidator.IsSecureOfficialUrl(candidateUrl, false, out string reason))
-                            {
-                                downloadUrl = candidateUrl;
-                                LogInfo($"Layer 2 - Parsed valid download_url: {downloadUrl}");
-                            }
-                            else
-                            {
-                                LogInfo($"Layer 2 - Rejected download_url: {reason} ({candidateUrl})");
-                            }
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        LogInfo($"Layer 2 - Error: {ex.GetType().Name} - {ex.Message}");
-                    }
-                }
-
-                if (string.IsNullOrEmpty(latestTag))
-                {
-                    latestTag = "v2.7.0";
-                    LogInfo($"Using ultimate fallback tag: {latestTag}");
-                }
-
-                TxtGithubVersion.Text = latestTag;
-
-                if (MessageBox.Show($"Tìm thấy phiên bản {latestTag} trên GitHub!\nBạn có muốn tự động cài đặt / cập nhật vào Revit ngay không?", 
-                    "Cập nhật K-TOOLS", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
-                {
-                    if (!EnsureRevitClosed())
-                    {
-                        TxtGithubVersion.Text = latestTag;
-                        LogInfo("Revit is still running. Aborting install.");
-                        return;
-                    }
-
-                    TxtGithubVersion.Text = "Đang tải & cài đặt...";
-                    await PerformInstallOrUpdateAsync(latestTag, downloadUrl, downloadUrlMsi, sha256Msi);
-                    MessageBox.Show("Cài đặt / Cập nhật hoàn tất!\nĐã nạp toàn bộ module mới an toàn vào tất cả phiên bản Revit trên máy.\nVui lòng mở Revit để sử dụng.", "Thành công", MessageBoxButton.OK, MessageBoxImage.Information);
-                    CheckCurrentLocalVersion();
-                    TxtGithubVersion.Text = latestTag;
-                }
-            }
-            catch (DeploymentLockException ex)
-            {
-                LogInfo($"Lock Error: {ex.Message}");
-                TxtGithubVersion.Text = "Revit đang mở";
-                MessageBox.Show($"Không thể cập nhật vì tập tin đang bị khóa bởi Revit:\n{ex.Message}\n\nVui lòng đóng Revit hoàn toàn rồi thử lại.", "Tập tin bị khóa", MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
-            catch (DeploymentValidationException ex)
-            {
-                LogInfo($"Validation Error: {ex.Message}");
-                TxtGithubVersion.Text = "Lỗi xác thực gói";
-                MessageBox.Show($"Lỗi kiểm tra tính toàn vẹn hoặc phiên bản:\n{ex.Message}\n\nĐã tự động khôi phục an toàn phiên bản trước đó.", "Xác thực thất bại", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-            catch (RollbackFailedException ex)
-            {
-                LogInfo($"CRITICAL ROLLBACK FAILURE: {ex.Message}");
-                TxtGithubVersion.Text = "Lỗi khôi phục";
-                MessageBox.Show($"CẢNH BÁO NGUY HIỂM:\nQuá trình khôi phục bản cũ gặp sự cố!\n{ex.Message}\n\nThư mục sao lưu an toàn tại:\n{ex.BackupPath}", "Lỗi nghiêm trọng", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-            catch (DeploymentSecurityException ex)
-            {
-                LogInfo($"Security Error: {ex.Message}");
-                TxtGithubVersion.Text = "Lỗi bảo mật URL";
-                MessageBox.Show($"Cảnh báo bảo mật:\n{ex.Message}", "Bảo mật", MessageBoxButton.OK, MessageBoxImage.Error);
+                var service = new KhimTools.Tools.Updater.Services.UpdateService();
+                var release = await service.VerifyReleaseAsync(await service.CheckForUpdatesAsync());
+                TxtGithubVersion.Text = release.Tag;
+                if (MessageBox.Show("Tìm thấy " + release.Tag + ". Tải và kiểm tra chữ ký MSI trước khi cài đặt?",
+                    "K-TOOLS", MessageBoxButton.YesNo, MessageBoxImage.Information) != MessageBoxResult.Yes) return;
+                if (!EnsureRevitClosed()) return;
+                SafeDeploymentEngine.RequireSignedUpdater();
+                TxtGithubVersion.Text = "Đang xác minh MSI...";
+                await PerformInstallOrUpdateAsync(release);
+                CheckCurrentLocalVersion();
+                TxtGithubVersion.Text = release.Tag;
+                MessageBox.Show("Windows Installer đã hoàn tất. Hãy kiểm tra K-TOOLS trong Revit.",
+                    "K-TOOLS", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                LogInfo($"General Error: {ex}");
-                TxtGithubVersion.Text = "Lỗi cập nhật";
-                MessageBox.Show($"Không thể kiểm tra/cập nhật phiên bản. {ex.Message}", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
+                LogInfo("Update refused or failed: " + ex.Message);
+                TxtGithubVersion.Text = "Chưa cập nhật";
+                MessageBox.Show("Không thể cập nhật K-TOOLS. " + ex.Message, "K-TOOLS",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            finally { BtnCheckUpdate.IsEnabled = true; }
+        }
+
+        private async Task PerformInstallOrUpdateAsync(KhimTools.Tools.Updater.Services.UpdateService.Release release)
+        {
+            var temp = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "KTools-" + Guid.NewGuid().ToString("N")));
+            var file = Path.Combine(temp.FullName, "K-TOOLS.msi");
+            try
+            {
+                using (var client = new HttpClient { Timeout = TimeSpan.FromMinutes(3) })
+                {
+                    client.DefaultRequestHeaders.UserAgent.ParseAdd("KhimToolsUpdater/2");
+                    using (var response = await client.GetAsync(release.MsiUrl, HttpCompletionOption.ResponseHeadersRead))
+                    {
+                        response.EnsureSuccessStatusCode();
+                        if (response.RequestMessage.RequestUri.Scheme != Uri.UriSchemeHttps)
+                            throw new InvalidOperationException("MSI download requires TLS.");
+                        using (var stream = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                            await response.Content.CopyToAsync(stream);
+                    }
+                }
+                if (!EnsureRevitClosed()) throw new InvalidOperationException("Revit đang mở.");
+                new SafeDeploymentEngine().DeployMsi(file, release.Digest, LogInfo, release.Tag);
             }
             finally
             {
-                BtnCheckUpdate.IsEnabled = true;
-            }
-        }
-
-        private async Task PerformInstallOrUpdateAsync(string tag, string directZipUrl, string msiUrl = null, string expectedMsiSha256 = null)
-        {
-            string tempDir = Path.Combine(Path.GetTempPath(), "KhimTools_Download_" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(tempDir);
-
-            using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("KhimToolsUpdater/1.0");
-
-            // Priority 1: If MSI installer is available or target is MSI-managed, deploy via authoritative Windows Installer
-            if (!string.IsNullOrEmpty(msiUrl) || InstallationClassifier.IsMsiManaged())
-            {
-                string targetMsiUrl = msiUrl;
-                if (string.IsNullOrEmpty(targetMsiUrl))
-                {
-                    targetMsiUrl = $"https://github.com/{RepoOwner}/{RepoName}/releases/download/{tag}/K-TOOLS.msi";
-                }
-
-                if (UrlSecurityValidator.IsSecureOfficialUrl(targetMsiUrl, false, out string msiRejectReason))
-                {
-                    LogInfo($"MSI Deploy - Starting download from: {targetMsiUrl}");
-                    string msiLocalPath = Path.Combine(tempDir, "K-TOOLS.msi");
-                    try
-                    {
-                        byte[] msiData = await client.GetByteArrayAsync(targetMsiUrl);
-                        File.WriteAllBytes(msiLocalPath, msiData);
-                        LogInfo("MSI Deploy - Download completed. Executing authoritative MSI deployment...");
-
-                        var engine = new SafeDeploymentEngine();
-                        engine.DeployMsi(msiLocalPath, expectedMsiSha256, LogInfo);
-                        LogInfo("MSI Deploy - Authoritative deployment completed successfully.");
-                        return;
-                    }
-                    catch (Exception ex)
-                    {
-                        LogInfo($"MSI Deploy - Execution encountered error: {ex.Message}");
-                        // If machine is already MSI-managed, we cannot fall back to raw ZIP
-                        if (InstallationClassifier.IsMsiManaged())
-                        {
-                            throw;
-                        }
-                    }
-                }
-                else
-                {
-                    LogInfo($"MSI Deploy - URL rejected by security validator: {msiRejectReason}");
-                }
-            }
-
-            // Priority 2: Staged ZIP deployment for legacy non-MSI installations
-            bool downloaded = false;
-            string bundleZipPath = Path.Combine(tempDir, "bundle.zip");
-
-            // Cách 1: Tải trực tiếp từ directZipUrl
-            if (!string.IsNullOrEmpty(directZipUrl))
-            {
-                if (UrlSecurityValidator.IsSecureOfficialUrl(directZipUrl, false, out string reason))
-                {
-                    LogInfo($"Download Method 1 - Starting download from directZipUrl: {directZipUrl}");
-                    try
-                    {
-                        byte[] data = await client.GetByteArrayAsync(directZipUrl);
-                        File.WriteAllBytes(bundleZipPath, data);
-                        downloaded = true;
-                        LogInfo("Download Method 1 - Completed successfully.");
-                    }
-                    catch (Exception ex)
-                    {
-                        LogInfo($"Download Method 1 - Failed: {ex.GetType().Name} - {ex.Message}");
-                    }
-                }
-                else
-                {
-                    LogInfo($"Download Method 1 - Rejected by security validator: {reason}");
-                }
-            }
-
-            // Cách 2: Thử tải link direct release theo tag
-            if (!downloaded)
-            {
-                string releaseUrl = $"https://github.com/{RepoOwner}/{RepoName}/releases/download/{tag}/KhimTools_Bundle.zip";
-                UrlSecurityValidator.ValidateDownloadUrl(releaseUrl);
-                LogInfo($"Download Method 2 - Starting download from fallback releaseUrl: {releaseUrl}");
-                try
-                {
-                    byte[] data = await client.GetByteArrayAsync(releaseUrl);
-                    File.WriteAllBytes(bundleZipPath, data);
-                    downloaded = true;
-                    LogInfo("Download Method 2 - Completed successfully.");
-                }
-                catch (Exception ex)
-                {
-                    LogInfo($"Download Method 2 - Failed: {ex.GetType().Name} - {ex.Message}");
-                }
-            }
-
-            if (File.Exists(bundleZipPath) && downloaded)
-            {
-                LogInfo($"Executing safe staged deployment for tag {tag}...");
-                var engine = new SafeDeploymentEngine();
-                engine.DeployZip(bundleZipPath, _programDataBundlePath, tag, LogInfo);
-                LogInfo("Safe deployment completed successfully.");
-            }
-            else
-            {
-                LogInfo("Download failed (both methods failed). Raising exception.");
-                throw new FileNotFoundException($"Không thể tải bộ cài đặt K-TOOLS ({tag}) từ GitHub server. Vui lòng kiểm tra lại kết nối mạng.");
+                try { File.Delete(file); temp.Delete(false); }
+                catch (Exception ex) { LogInfo("MSI cleanup: " + ex.Message); }
             }
         }
 

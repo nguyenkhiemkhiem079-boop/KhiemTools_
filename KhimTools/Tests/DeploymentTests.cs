@@ -1059,9 +1059,9 @@ namespace KhimTools.Tests
 
                 string actualHash;
                 bool validNoHash = SafeDeploymentEngine.VerifyMsiSha256(mockMsi, null, out actualHash);
-                if (!validNoHash || string.IsNullOrEmpty(actualHash))
+                if (validNoHash || string.IsNullOrEmpty(actualHash))
                 {
-                    throw new Exception("Failed to compute SHA-256 hash for mock MSI.");
+                    throw new Exception("Missing SHA-256 must not be accepted as package verification.");
                 }
 
                 // Test matching hash

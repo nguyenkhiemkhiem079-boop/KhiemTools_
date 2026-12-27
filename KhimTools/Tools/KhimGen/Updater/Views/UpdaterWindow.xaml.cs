@@ -31,8 +31,8 @@ namespace KhimTools.Tools.Updater.Views
             TxtReleaseDate.Text = _updateInfo.DiscoverySucceeded ? " " + _updateInfo.ReleaseDate : "—";
             ListChangelog.ItemsSource = _updateInfo.DiscoverySucceeded ? _updateInfo.Changelog :
                 new System.Collections.Generic.List<string> { "Chưa xác minh bản phát hành / Release not verified. " + _updateInfo.DiscoveryError };
-            string download = string.IsNullOrWhiteSpace(_updateInfo.DownloadUrlMsi) ? _updateInfo.DownloadUrl : _updateInfo.DownloadUrlMsi;
-            BtnAction.IsEnabled = _updateInfo.DiscoverySucceeded && UpdateService.IsOfficialReleaseUrl(download);
+            BtnAction.Content = "Xem ghi chú phát hành";
+            BtnAction.IsEnabled = _updateInfo.DiscoverySucceeded;
         }
 
         private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -48,25 +48,24 @@ namespace KhimTools.Tools.Updater.Views
             Close();
         }
 
-        private void BtnAction_Click(object sender, RoutedEventArgs e)
+        private async void BtnAction_Click(object sender, RoutedEventArgs e)
         {
-            if (!_updateInfo.DiscoverySucceeded) return;
-            var msgResult = MessageBox.Show(
-                "Để cập nhật an toàn và tránh xung đột khóa tập tin DLL, Autodesk Revit cần được đóng.\n\n" +
-                "Trang tải MSI chính thức sẽ được mở trong trình duyệt. Hãy đóng Revit trước khi chạy MSI.\n\n" +
-                "Bạn có muốn mở trang tải xuống không?",
-                "Cập nhật K-TOOLS",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Information);
-
-            if (msgResult == MessageBoxResult.Yes)
+            BtnAction.IsEnabled = false;
+            try
             {
-                string releaseUrl = !string.IsNullOrWhiteSpace(_updateInfo.DownloadUrlMsi)
-                    ? _updateInfo.DownloadUrlMsi
-                    : _updateInfo.DownloadUrl;
-                _updateService.LaunchExternalUpdater(releaseUrl);
-                Close();
+                // Host process can open a canonical notes page only. No asset execution.
+                var release = await _updateService.VerifyReleaseAsync(_updateInfo);
+                if (!UpdateService.IsOfficialReleaseUrl(release.NotesUrl)) return;
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = release.NotesUrl, UseShellExecute = true
+                });
             }
+            catch (System.Exception)
+            {
+                MessageBox.Show("Chưa xác minh được bản phát hành. Không mở liên kết.", "K-TOOLS");
+            }
+            finally { BtnAction.IsEnabled = true; }
         }
     }
 }

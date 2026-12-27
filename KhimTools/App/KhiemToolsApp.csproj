@@ -21,4 +21,9 @@
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <Compile Include="../Tools/KhimGen/Updater/Models/UpdateInfo.cs" Link="UpdateInfo.cs" />
+    <Compile Include="../Tools/KhimGen/Updater/Services/UpdateService.cs" Link="UpdateService.cs" />
+  </ItemGroup>
 </Project>

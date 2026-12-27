@@ -417,24 +417,75 @@ namespace KhiemToolsApp.Deployment
 
             if (string.IsNullOrWhiteSpace(expectedSha256))
             {
-                return true; // No hash to compare against
+                return false; // Digest calculation alone is not verification.
             }
 
             return string.Equals(actualSha256, expectedSha256.Trim().ToUpperInvariant(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        // Use Windows' own trust provider for MSI and EXE. Trust comes from the
+        // signed local updater, never from a remote digest or publisher string.
+        public static void RequireSignedUpdater() { CheckWindowsTrust(null, null); }
+
+        private static void CheckWindowsTrust(string package, string version)
+        {
+            if (Environment.OSVersion.Platform != PlatformID.Win32NT)
+                throw new DeploymentValidationException("Windows Authenticode verification is required.");
+            string self;
+            using (var current = System.Diagnostics.Process.GetCurrentProcess())
+                self = current.MainModule.FileName;
+            if (!string.Equals(Path.GetFileName(self), "KhimTools_Installer.exe", StringComparison.OrdinalIgnoreCase))
+                throw new DeploymentValidationException("Run the signed K-TOOLS installer directly.");
+            const string check = @"
+$ErrorActionPreference = 'Stop'
+$local = Get-AuthenticodeSignature -LiteralPath $env:KTOOLS_SELF
+if ($local.Status -ne 'Valid' -or !$local.SignerCertificate) { exit 1 }
+if ($env:KTOOLS_MSI) {
+    $sig = Get-AuthenticodeSignature -LiteralPath $env:KTOOLS_MSI
+    if ($sig.Status -ne 'Valid' -or !$sig.SignerCertificate -or
+        $sig.SignerCertificate.Thumbprint -ne $local.SignerCertificate.Thumbprint) { exit 2 }
+    $installer = New-Object -ComObject WindowsInstaller.Installer
+    $db = $installer.OpenDatabase($env:KTOOLS_MSI, 0)
+    $view = $db.OpenView('SELECT `Value` FROM `Property` WHERE `Property` = ''ProductVersion''')
+    $view.Execute()
+    $row = $view.Fetch()
+    if (!$row -or $row.StringData(1) -cne $env:KTOOLS_VERSION) { exit 3 }
+}
+exit 0";
+            var shell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0");
+            var psi = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = Path.Combine(shell, "powershell.exe"),
+                Arguments = "-NoProfile -NonInteractive -Command \"" + check + "\"",
+                WorkingDirectory = shell,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            psi.EnvironmentVariables["PSModulePath"] = Path.Combine(shell, "Modules");
+            psi.EnvironmentVariables["KTOOLS_SELF"] = self;
+            psi.EnvironmentVariables["KTOOLS_MSI"] = package ?? "";
+            psi.EnvironmentVariables["KTOOLS_VERSION"] = version ?? "";
+            using (var process = System.Diagnostics.Process.Start(psi))
+            {
+                if (process == null || !process.WaitForExit(60000) || process.ExitCode != 0)
+                    throw new DeploymentValidationException("Cannot confirm the updater and MSI signatures, matching publisher and version.");
+            }
         }
 
         /// <summary>
         /// Deploys or upgrades K-TOOLS via the authoritative MSI installer.
         /// Validates SHA-256 integrity and invokes msiexec.exe safely.
         /// </summary>
-        public void DeployMsi(string msiFilePath, string expectedSha256, Action<string> logger)
+        public void DeployMsi(string msiFilePath, string expectedSha256, Action<string> logger, string releaseTag = null)
         {
             if (string.IsNullOrWhiteSpace(msiFilePath) || !File.Exists(msiFilePath))
             {
                 throw new FileNotFoundException(string.Format("MSI package not found at '{0}'.", msiFilePath));
             }
 
-            if (!string.IsNullOrWhiteSpace(expectedSha256))
+            if (!System.Text.RegularExpressions.Regex.IsMatch(expectedSha256 ?? "", @"\A[0-9a-fA-F]{64}\z"))
+                throw new DeploymentValidationException("A SHA-256 digest is required.");
+            using (var gate = File.Open(msiFilePath, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 if (logger != null) logger("Verifying MSI package SHA-256 checksum...");
                 string actualHash;
@@ -444,31 +495,34 @@ namespace KhiemToolsApp.Deployment
                         string.Format("MSI checksum mismatch! Expected '{0}', actual '{1}'.", expectedSha256, actualHash));
                 }
                 if (logger != null) logger(string.Format("MSI SHA-256 checksum verified: {0}", actualHash));
-            }
+                if (!System.Text.RegularExpressions.Regex.IsMatch(releaseTag ?? "", @"\Av[0-9]+\.[0-9]+\.[0-9]+\z"))
+                    throw new DeploymentValidationException("A versioned release is required.");
+                CheckWindowsTrust(msiFilePath, releaseTag.Substring(1));
 
-            if (SimulateMsiInstallFailure)
-            {
-                throw new DeploymentException("SIMULATED ERROR: msiexec installation aborted with simulated exit code 1603.");
-            }
-
-            if (logger != null) logger(string.Format("Launching Windows Installer (msiexec) for package: {0}", msiFilePath));
-            var psi = new System.Diagnostics.ProcessStartInfo
-            {
-                FileName = "msiexec.exe",
-                Arguments = string.Format("/i \"{0}\" /passive /norestart", msiFilePath),
-                UseShellExecute = true
-            };
-
-            using (var process = System.Diagnostics.Process.Start(psi))
-            {
-                process.WaitForExit();
-                if (process.ExitCode != 0 && process.ExitCode != 3010) // 3010 = reboot required
+                if (SimulateMsiInstallFailure)
                 {
-                    throw new DeploymentException(
-                        string.Format("MSI installation failed with msiexec exit code {0}.", process.ExitCode));
+                    throw new DeploymentException("SIMULATED ERROR: msiexec installation aborted with simulated exit code 1603.");
                 }
+
+                if (logger != null) logger(string.Format("Launching Windows Installer (msiexec) for package: {0}", msiFilePath));
+                var psi = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = Path.Combine(Environment.SystemDirectory, "msiexec.exe"),
+                    Arguments = string.Format("/i \"{0}\" /passive /norestart", msiFilePath),
+                    UseShellExecute = true
+                };
+
+                using (var process = System.Diagnostics.Process.Start(psi))
+                {
+                    process.WaitForExit();
+                    if (process.ExitCode != 0 && process.ExitCode != 3010) // 3010 = reboot required
+                    {
+                        throw new DeploymentException(
+                            string.Format("MSI installation failed with msiexec exit code {0}.", process.ExitCode));
+                    }
+                }
+                if (logger != null) logger("MSI installation completed successfully.");
             }
-            if (logger != null) logger("MSI installation completed successfully.");
         }
     }
 }
