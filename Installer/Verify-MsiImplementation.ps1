@@ -127,7 +127,7 @@ foreach ($cf in $compFiles) {
     }
 }
 
-$featFile = "$msiDir\Features.wxs"
+$featFile = (Join-Path $msiDir "Features.wxs")
 $featDoc = New-Object System.Xml.XmlDocument
 $featDoc.Load($featFile)
 $unresolvedRefs = @()
@@ -145,7 +145,7 @@ Report-Result "Audit 05: Feature-to-ComponentRef Linkage ($totalRefs refs checke
 # AUDIT 6: Directory ID Consistency
 # -----------------------------------------------------------------------------
 $dirDoc = New-Object System.Xml.XmlDocument
-$dirDoc.Load("$msiDir\Directories.wxs")
+$dirDoc.Load((Join-Path $msiDir "Directories.wxs"))
 $definedDirs = @{}
 foreach ($d in $dirDoc.GetElementsByTagName("Directory")) {
     $id = $d.GetAttribute("Id")
@@ -191,9 +191,9 @@ Report-Result "Audit 07: Security Boundary (Per-machine ProgramData isolation, 0
 # AUDIT 8: UpgradeCode Separation (Package.wxs vs Bundle.wxs)
 # -----------------------------------------------------------------------------
 $pkgDoc = New-Object System.Xml.XmlDocument
-$pkgDoc.Load("$msiDir\Package.wxs")
+$pkgDoc.Load((Join-Path $msiDir "Package.wxs"))
 $bundleDoc = New-Object System.Xml.XmlDocument
-$bundleDoc.Load("$bootDir\Bundle.wxs")
+$bundleDoc.Load((Join-Path $bootDir "Bundle.wxs"))
 
 $msiUpgradeCode = $pkgDoc.GetElementsByTagName("Package")[0].GetAttribute("UpgradeCode")
 $bundleUpgradeCode = $bundleDoc.GetElementsByTagName("Bundle")[0].GetAttribute("UpgradeCode")
@@ -213,7 +213,7 @@ Report-Result "Audit 09: MajorUpgrade Safety (Schedule='afterInstallInitialize')
 # AUDIT 10: Revit Version Detection Multi-Year Matrix (supported years 2022-2026)
 # -----------------------------------------------------------------------------
 $revitDetDoc = New-Object System.Xml.XmlDocument
-$revitDetDoc.Load("$msiDir\Conditions\RevitDetection.wxs")
+$revitDetDoc.Load((Join-Path $msiDir "Conditions/RevitDetection.wxs"))
 $searches = $revitDetDoc.GetElementsByTagName("RegistrySearch")
 $missingYears = @()
 foreach ($year in 2022..2026) {
@@ -234,7 +234,7 @@ Report-Result "Audit 10: Revit Version Detection Matrix (supported years 2022-20
 # AUDIT 11: .NET Framework 4.8 and .NET 8.0 Prerequisite Rules
 # -----------------------------------------------------------------------------
 $dotnetDoc = New-Object System.Xml.XmlDocument
-$dotnetDoc.Load("$msiDir\Conditions\DotNetPrereq.wxs")
+$dotnetDoc.Load((Join-Path $msiDir "Conditions/DotNetPrereq.wxs"))
 $hasNet48 = ($dotnetDoc.InnerXml -match "NETFRAMEWORK48" -or $dotnetDoc.InnerXml -match "528040")
 $hasNet8 = ($dotnetDoc.InnerXml -match "DOTNET8_DESKTOP_INSTALLED" -or $dotnetDoc.InnerXml -match "Microsoft.WindowsDesktop.App")
 Report-Result "Audit 11: Runtime Prerequisites (.NET 4.8 & .NET 8.0 conditions)" ($hasNet48 -and $hasNet8)
